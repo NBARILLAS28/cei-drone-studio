@@ -16,6 +16,27 @@
   // DJI Fly escribe este espacio de nombres (no el de la documentación pública).
   const WPML_NS = 'http://www.uav.com/wpmz/1.0.2';
 
+  /** Datos del dron/cámara tal como los escribe DJI Fly en una ruta real (calibración). */
+  async function parseKmzProfile(buf) {
+    const files = await Z.unzip(buf);
+    const dec = (f) => new TextDecoder().decode(f.data);
+    const f = files.find((x) => /(^|\/)template\.kml$/i.test(x.name)) || files.find((x) => /\.wpml$/i.test(x.name));
+    if (!f) throw new Error('Ese archivo no parece una ruta de DJI Fly (falta wpmz/template.kml).');
+    const w = files.find((x) => /\.wpml$/i.test(x.name));
+    const txt = dec(f) + (w ? dec(w) : '');
+    const nsM = txt.match(/xmlns:wpml="([^"]+)"/);
+    const num = (tag) => { const m = txt.match(new RegExp('<wpml:' + tag + '>\\s*(-?\\d+)\\s*</wpml:' + tag + '>')); return m ? Number(m[1]) : null; };
+    const perfil = {
+      ns: nsM ? nsM[1] : null,
+      droneEnum: num('droneEnumValue'), droneSub: num('droneSubEnumValue'),
+      payloadEnum: num('payloadEnumValue'), payloadSub: num('payloadSubEnumValue'),
+      payloadPos: num('payloadPositionIndex'),
+      heightMode: (txt.match(/<wpml:heightMode>([^<]+)<\/wpml:heightMode>/) || [])[1] || null,
+    };
+    if (perfil.droneEnum == null) throw new Error('No encontré el modelo de dron dentro de la ruta. Guarda una ruta nueva en DJI Fly con el dron conectado y vuelve a intentarlo.');
+    return perfil;
+  }
+
   function turnFor(p) {
     return p.fin === 'inicio' || p.fin === 'fin'
       ? { mode: 'toPointAndStopWithDiscontinuityCurvature', damp: 0, straight: false }
@@ -69,7 +90,16 @@
   function buildWpml(plan, o) {
     const alt = Number(o.alt);
     const vel = Number(o.velocidad);
-    const enumV = o.droneEnum == null ? 68 : o.droneEnum;
+    const pf = o.perfil || null;
+    const enumV = pf && pf.droneEnum != null ? pf.droneEnum : (o.droneEnum == null ? 68 : o.droneEnum);
+    const subV = pf && pf.droneSub != null ? pf.droneSub : 0;
+    const ns = pf && pf.ns ? pf.ns : WPML_NS;
+    const payload = pf && pf.payloadEnum != null ? `
+    <wpml:payloadInfo>
+      <wpml:payloadEnumValue>${pf.payloadEnum}</wpml:payloadEnumValue>
+      <wpml:payloadSubEnumValue>${pf.payloadSub != null ? pf.payloadSub : 0}</wpml:payloadSubEnumValue>
+      <wpml:payloadPositionIndex>${pf.payloadPos != null ? pf.payloadPos : 0}</wpml:payloadPositionIndex>
+    </wpml:payloadInfo>` : '';
     const now = Date.now();
     const pts = plan.points;
     const secH = Math.max(2, Math.min(20, alt));
@@ -85,8 +115,8 @@
     <wpml:globalTransitionalSpeed>${vel}</wpml:globalTransitionalSpeed>${extra}
     <wpml:droneInfo>
       <wpml:droneEnumValue>${enumV}</wpml:droneEnumValue>
-      <wpml:droneSubEnumValue>0</wpml:droneSubEnumValue>
-    </wpml:droneInfo>
+      <wpml:droneSubEnumValue>${subV}</wpml:droneSubEnumValue>
+    </wpml:droneInfo>${payload}
   </wpml:missionConfig>`;
 
     const tplMarks = pts.map((p, i) => {
@@ -111,7 +141,7 @@
     }).join('');
 
     const template = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${WPML_NS}">
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${ns}">
 <Document>
   <wpml:author>${esc(o.autor || 'CEI Drone Studio')}</wpml:author>
   <wpml:createTime>${now}</wpml:createTime>
@@ -160,7 +190,7 @@
     }).join('');
 
     const waylines = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${WPML_NS}">
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="${ns}">
 <Document>${mission(`
     <wpml:globalRTHHeight>${rth}</wpml:globalRTHHeight>`)}
   <Folder>
@@ -242,7 +272,7 @@ ${parts.join('\n')}
     return rows.join('\n') + '\n';
   }
 
-  const api = { buildWpml, buildKmz, buildLitchiCsv, buildKml, buildPointsCsv, LITCHI_HEADER, WPML_NS, esc };
+  const api = { buildWpml, buildKmz, parseKmzProfile, buildLitchiCsv, buildKml, buildPointsCsv, LITCHI_HEADER, WPML_NS, esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CEI = Object.assign(root.CEI || {}, { exp: api });
 })(typeof self !== 'undefined' ? self : this);

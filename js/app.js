@@ -53,7 +53,7 @@
       const d = JSON.parse(localStorage.getItem(KEY));
       if (d && d.proyectos) return d;
     } catch (e) { /* vacío */ }
-    return { proyectos: [], activo: null, ajustes: { base: 'esri', drone: 'mini4pro', res: '12' }, vuelos: [] };
+    return { proyectos: [], activo: null, ajustes: { base: 'esri', drone: 'mini5pro', res: '12', perfiles: {} }, vuelos: [] };
   }
   function guardar() {
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('No se pudo guardar en este navegador (almacenamiento lleno).'); }
@@ -473,7 +473,7 @@
         h('div', { class: 'adap-h' }, h('strong', {}, a.nombre), a.id === drone.recomendado ? h('span', { class: 'tag' }, 'Recomendado') : null),
         h('p', { class: 'hint' }, a.plataformas));
       const acciones = h('div', { class: 'row-actions' });
-      const ctx = () => ({ nombre: p.nombre, alt: p.mision.alt, velocidad: p.mision.velocidad, droneEnum: drone.droneEnum, ring: p.ring, takeoff: p.despegue });
+      const ctx = () => ({ nombre: p.nombre, alt: p.mision.alt, velocidad: p.mision.velocidad, droneEnum: drone.droneEnum, perfil: (db.ajustes.perfiles || {})[drone.id] || null, ring: p.ring, takeoff: p.despegue });
       const bajar = (from, to, suf) => {
         try {
           const sub = from == null ? pl : M.slicePlan(pl, from, to);
@@ -482,11 +482,33 @@
       };
       if (partes > 1) pl.sorties.forEach((so, i) => acciones.append(h('button', { class: 'btn sm', onclick: () => bajar(so.from, so.to, `-bateria${i + 1}`) }, 'Batería ' + (i + 1))));
       acciones.append(h('button', { class: 'btn sm' + (partes > 1 ? '' : ' primary'), onclick: () => bajar() }, partes > 1 ? 'Todo junto' : 'Descargar ' + a.archivo));
+      if (a.id === 'dji-fly-kmz') card.append(bloqueCalibracion(drone));
       card.append(acciones);
       if (a.pasos.length) card.append(h('details', {}, h('summary', {}, 'Cómo cargarla en el dron'), h('ol', {}, a.pasos.map((t) => h('li', {}, t))), a.advertencia ? h('p', { class: 'warn small' }, a.advertencia) : null));
       adapEl.append(card);
     });
     adapEl.append(h('p', { class: 'hint' }, 'Primera vez con un formato nuevo: vuela una versión corta (2 o 3 líneas) en un lugar abierto y revisa que el dron respete altura, líneas y fotos.'));
+  }
+
+  function bloqueCalibracion(drone) {
+    const pf = (db.ajustes.perfiles || {})[drone.id];
+    const necesita = drone.droneEnum == null;
+    const caja = h('div', { class: 'calib' + (pf ? ' ok' : necesita ? ' falta' : '') });
+    if (pf) caja.append(h('p', { class: 'small' }, `Datos de tu ${drone.nombre} copiados de DJI Fly (código de dron ${pf.droneEnum}${pf.payloadEnum != null ? ', cámara ' + pf.payloadEnum : ''}).`));
+    else caja.append(h('p', { class: 'small' }, necesita
+      ? `Falta un paso: copiar los datos de tu ${drone.nombre} desde una ruta guardada en DJI Fly. Sin eso, DJI Fly podría rechazar el archivo.`
+      : 'Opcional: copia los datos de tu dron desde una ruta guardada en DJI Fly para que el archivo coincida con tu versión de la app.'));
+    caja.append(h('label', { class: 'btn sm file' }, pf ? 'Volver a copiar datos' : 'Copiar datos de mi dron (.kmz)',
+      h('input', { type: 'file', accept: '.kmz,.zip', onchange: async (e) => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        try {
+          const perfil = await X.parseKmzProfile(await f.arrayBuffer());
+          db.ajustes.perfiles = db.ajustes.perfiles || {}; db.ajustes.perfiles[drone.id] = perfil; guardar();
+          toast('Datos copiados de DJI Fly.'); renderPanel();
+        } catch (err) { toast(err.message, 5000); }
+      } })));
+    if (pf) caja.append(h('button', { class: 'btn sm', onclick: () => { delete db.ajustes.perfiles[drone.id]; guardar(); renderPanel(); } }, 'Quitar'));
+    return caja;
   }
 
   /* ---------- Fotos ---------- */
@@ -639,7 +661,7 @@
         h('button', { class: 'btn', onclick: () => descargar('cei-drone-studio-respaldo.json', 'application/json', JSON.stringify(db)) }, 'Descargar copia'),
         h('label', { class: 'btn file' }, 'Restaurar copia', h('input', { type: 'file', accept: '.json', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!d.proyectos) throw new Error('No es una copia de Drone Studio.'); if (!confirm('Esto reemplaza todo lo que hay ahora. ¿Continuar?')) return; db = d; guardar(); location.reload(); } catch (err) { toast(err.message, 4500); } } }))),
       h('p', { class: 'hint' }, 'Todo se guarda solo en este navegador. Descarga una copia antes de cambiar de equipo o limpiar el navegador.')));
-    body.append(section('Acerca de', h('p', { class: 'hint' }, 'CEI Drone Studio 0.1. Planifica misiones de mapeo desde los terrenos de My ArQ y del Modeler My ArQ, y revisa las fotos del vuelo.')));
+    body.append(section('Acerca de', h('p', { class: 'hint' }, 'CEI Drone Studio 0.2. Planifica misiones de mapeo desde los terrenos de My ArQ y del Modeler My ArQ, y revisa las fotos del vuelo.')));
   }
 
   /* ================= arranque ================= */

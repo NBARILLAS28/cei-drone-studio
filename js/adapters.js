@@ -14,14 +14,15 @@
     'dji-fly-kmz': {
       id: 'dji-fly-kmz', nombre: 'DJI Fly (archivo KMZ)', estado: 'listo',
       caps: { planificar: true, exportarMision: true, controlEnVivo: false, importarFotos: true },
-      plataformas: 'iPhone, Android o control con pantalla',
+      plataformas: 'Mini 5 Pro y Mini 4 Pro, con DJI Fly (Android, control con pantalla o iPhone)',
       archivo: 'KMZ',
       pasos: [
-        'En DJI Fly crea una ruta de waypoints con 2 o 3 puntos y guárdala.',
-        'Conecta el teléfono o el control a la computadora y busca la carpeta de rutas de DJI Fly (en Android: Android/data/dji.go.v5/files/waypoint).',
-        'Respalda el .kmz de esa ruta y reemplázalo por el archivo de Drone Studio con el mismo nombre.',
-        'Cierra DJI Fly por completo, ábrelo de nuevo y carga la ruta guardada.',
-        'Antes de volar la misión completa, prueba una versión corta en un lugar abierto.',
+        'Con el dron encendido y conectado, crea en DJI Fly una ruta de waypoints nueva con 2 o 3 puntos y guárdala.',
+        'Conecta el teléfono o el control (RC 2) a la computadora y abre la carpeta de rutas de DJI Fly (en Android: Android/data/dji.go.v5/files/waypoint). Copia a la computadora el .kmz de esa ruta nueva.',
+        'Súbelo aquí en "Copiar datos de mi dron". Así Drone Studio escribe el modelo de dron tal como lo espera DJI Fly. Solo hace falta una vez por dron.',
+        'Descarga el KMZ de Drone Studio y reemplaza el .kmz de esa ruta nueva (con el mismo nombre). Guarda el original por si algo falla.',
+        'Cierra DJI Fly por completo, ábrelo de nuevo y carga la ruta guardada. Revisa en el mapa la ruta, la altura y las fotos.',
+        'Antes de volar la misión completa, prueba una versión corta en un lugar abierto y con el dron a la vista.',
       ],
       advertencia: 'DJI no ofrece este método de importación y una actualización de DJI Fly podría romperlo. Las alturas van relativas al punto de despegue.',
       build(plan, ctx) {
@@ -32,7 +33,7 @@
     'litchi-csv': {
       id: 'litchi-csv', nombre: 'Litchi (CSV para Mission Hub)', estado: 'listo',
       caps: { planificar: true, exportarMision: true, controlEnVivo: false, importarFotos: true },
-      plataformas: 'Android (Litchi Pilot) para Mini 3, Mini 3 Pro y Mini 4 Pro',
+      plataformas: 'Android (Litchi Pilot) para Mini 3, Mini 3 Pro y Mini 4 Pro. No sirve para Mini 5 Pro.',
       archivo: 'CSV',
       pasos: [
         'Abre Litchi Mission Hub (flylitchi.com/hub) e importa el CSV (Missions → Import).',
@@ -64,7 +65,7 @@
     'dji-msdk-android': {
       id: 'dji-msdk-android', nombre: 'DJI SDK en Android (control en vivo)', estado: 'planificado',
       caps: { planificar: true, exportarMision: true, controlEnVivo: true, importarFotos: true },
-      plataformas: 'Solo Android; Mini 3, Mini 3 Pro y Mini 4 Pro (SDK V5)',
+      plataformas: 'Solo Android; Mini 3, Mini 3 Pro y Mini 4 Pro (SDK V5). El Mini 5 Pro aún no tiene SDK de DJI.',
       archivo: '—', pasos: [], advertencia: 'Fase 3: capa nativa que ejecuta la misión y muestra telemetría. No está en esta versión.',
       build() { throw new Error('Adaptador planificado: aún no disponible.'); },
     },

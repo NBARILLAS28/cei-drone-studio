@@ -11,6 +11,13 @@
 
   /** Perfiles de dron. Los datos de cámara son aproximados y editables en la interfaz. */
   const DRONES = {
+    mini5pro: {
+      id: 'mini5pro', nombre: 'DJI Mini 5 Pro', marca: 'DJI',
+      f35: 24, aspecto: [4, 3], imagenes: { '12': [4096, 3072], '50': [8192, 6144] },
+      intervaloMin: { '12': 2, '50': 5 }, bateriaMin: 30, droneEnum: null,
+      adaptadores: ['dji-fly-kmz', 'kml'], recomendado: 'dji-fly-kmz',
+      nota: 'DJI no ha publicado SDK para este modelo: solo se vuela con las rutas de waypoints de DJI Fly (KMZ). Las apps como Litchi Pilot y Dronelink no pueden controlarlo. Cámara 1 pulgada, 50 MP; una foto de 50 MP tarda unos 5 s en guardarse.',
+    },
     mini4pro: {
       id: 'mini4pro', nombre: 'DJI Mini 4 Pro', marca: 'DJI',
       f35: 24, aspecto: [4, 3], imagenes: { '12': [4000, 3000], '48': [8064, 6048] },
@@ -42,7 +49,7 @@
   };
 
   const DEFAULTS = {
-    drone: 'mini4pro', res: '12', alt: 80, solapeFrontal: 0.8, solapeLateral: 0.7,
+    drone: 'mini5pro', res: '12', alt: 80, solapeFrontal: 0.8, solapeLateral: 0.7,
     velocidad: 5, angulo: 'auto', extension: null, utilMin: 18, giroS: 3,
     f35: null, // null = usar el del perfil
   };

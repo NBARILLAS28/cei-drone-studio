@@ -54,12 +54,25 @@ async def main():
                 await pg.wait_for_timeout(300)
                 await pg.screenshot(path=f'{OUT}/{name}-3-mision.png')
                 if name == 'escritorio':
+                    # Mini 5 Pro por defecto: pide copiar los datos del dron desde DJI Fly
+                    cal = await pg.inner_text('#adaptadores .calib')
+                    assert 'Falta un paso' in cal, cal
+                    falso = f'{OUT}/ruta-dji-fly-falsa.kmz'
+                    with zipfile.ZipFile(falso, 'w') as zf:
+                        zf.writestr('wpmz/template.kml', '<kml xmlns:wpml="http://www.uav.com/wpmz/1.0.2"><wpml:droneInfo><wpml:droneEnumValue>77</wpml:droneEnumValue><wpml:droneSubEnumValue>0</wpml:droneSubEnumValue></wpml:droneInfo><wpml:payloadInfo><wpml:payloadEnumValue>88</wpml:payloadEnumValue><wpml:payloadSubEnumValue>0</wpml:payloadSubEnumValue><wpml:payloadPositionIndex>0</wpml:payloadPositionIndex></wpml:payloadInfo></kml>')
+                        zf.writestr('wpmz/waylines.wpml', '<kml/>')
+                    await pg.set_input_files('#adaptadores .calib input[type=file]', falso)
+                    await pg.wait_for_timeout(400)
+                    cal = await pg.inner_text('#adaptadores .calib')
+                    assert 'código de dron 77' in cal, cal
+                    await pg.screenshot(path=f'{OUT}/escritorio-3b-calibrado.png')
                     async with pg.expect_download() as dl:
                         await pg.click('.adap.rec button.primary')
                     d = await dl.value
                     path = f'{OUT}/{d.suggested_filename}'; await d.save_as(path)
                     z = zipfile.ZipFile(path); assert z.testzip() is None
                     print('KMZ descargado:', d.suggested_filename, z.namelist())
+                    assert '<wpml:droneEnumValue>77</wpml:droneEnumValue>' in z.read('wpmz/template.kml').decode(), 'no usó el perfil calibrado'
                     # cambiar a Mini 3 Pro: ya no ofrece KMZ de DJI Fly
                     await pg.select_option('#panelBody select >> nth=0', 'mini3pro')
                     await pg.wait_for_timeout(300)

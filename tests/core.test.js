@@ -189,3 +189,37 @@ test('adaptadores: Mini 4 Pro recomienda KMZ; Mini 3 Pro recomienda Litchi; plan
   assert.equal(f.length, 2);
   assert.equal(f[0].name, 'casa-pastora-mision.kml');
 });
+
+test('Mini 5 Pro: perfil con cámara de 1 pulgada y solo KMZ de DJI Fly', () => {
+  const d = M.DRONES.mini5pro;
+  assert.ok(d);
+  assert.equal(d.recomendado, 'dji-fly-kmz');
+  assert.ok(!d.adaptadores.includes('litchi-csv'));
+  const c = M.cameraAt(d, '12', 80);
+  assert.ok(c.gsd > 0.025 && c.gsd < 0.035, 'GSD 12 MP a 80 m ~2.9 cm');
+});
+
+test('Calibración: se leen los datos del dron de una ruta real de DJI Fly y se usan al exportar', async () => {
+  const plan = M.planMission(RING, { alt: 80, velocidad: 4, drone: 'mini5pro' }, null);
+  // Ruta "de DJI Fly" simulada con otros valores y otro espacio de nombres
+  const falso = Z.zipStore([
+    { name: 'wpmz/template.kml', data: `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="http://www.uav.com/wpmz/9.9.9"><Document><wpml:missionConfig><wpml:droneInfo><wpml:droneEnumValue>77</wpml:droneEnumValue><wpml:droneSubEnumValue>1</wpml:droneSubEnumValue></wpml:droneInfo><wpml:payloadInfo><wpml:payloadEnumValue>88</wpml:payloadEnumValue><wpml:payloadSubEnumValue>2</wpml:payloadSubEnumValue><wpml:payloadPositionIndex>0</wpml:payloadPositionIndex></wpml:payloadInfo></wpml:missionConfig></Document></kml>` },
+    { name: 'wpmz/waylines.wpml', data: '<kml xmlns:wpml="http://www.uav.com/wpmz/9.9.9"></kml>' },
+  ]);
+  const perfil = await X.parseKmzProfile(falso.buffer.slice(falso.byteOffset, falso.byteOffset + falso.byteLength));
+  assert.equal(perfil.droneEnum, 77);
+  assert.equal(perfil.droneSub, 1);
+  assert.equal(perfil.payloadEnum, 88);
+  assert.equal(perfil.ns, 'http://www.uav.com/wpmz/9.9.9');
+  const files = await Z.unzip(X.buildKmz(plan, { alt: 80, velocidad: 4, droneEnum: null, perfil }));
+  const tpl = new TextDecoder().decode(files.find((f) => f.name.endsWith('template.kml')).data);
+  assert.ok(tpl.includes('<wpml:droneEnumValue>77</wpml:droneEnumValue>'));
+  assert.ok(tpl.includes('<wpml:droneSubEnumValue>1</wpml:droneSubEnumValue>'));
+  assert.ok(tpl.includes('<wpml:payloadEnumValue>88</wpml:payloadEnumValue>'));
+  assert.ok(tpl.includes('xmlns:wpml="http://www.uav.com/wpmz/9.9.9"'));
+});
+
+test('Calibración: un archivo que no es ruta de DJI Fly da un error claro', async () => {
+  const zip = Z.zipStore([{ name: 'otro.txt', data: 'hola' }]);
+  await assert.rejects(() => X.parseKmzProfile(zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength)), /DJI Fly/);
+});
